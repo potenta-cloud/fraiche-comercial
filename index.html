@@ -266,7 +266,7 @@ footer b{color:var(--ink)}
     <details class="panel ayuda">
       <summary>¿Cómo se lee el Excel?</summary>
       <ul>
-        <li>Se toma la <b>fecha</b> de cada factura y el <b>Total Factura</b>, que es la suma de <b>Valor efectivo</b>, <b>Valor foráneo</b> (transferencia) y <b>Valor tarjeta</b>.</li>
+        <li>Se toma la <b>fecha</b> de cada factura y el <b>Total Factura</b>, que es la suma de <b>Valor efectivo</b>, <b>Foráneo</b> (transferencia y cheque, se muestra como «Transferencia») y <b>Valor tarjeta</b>.</li>
         <li>El punto de venta sale del código EC: EC01 Guayaquil, EC02 Malecón, EC03 Machala, EC05 Sucre, EC06 Quevedo, EC07 Manta, EC10 Olmedo, EC11 Santo Domingo, EC12 Calle Sexta.</li>
         <li>Por ciudad se suman: Guayaquil (EC01 + EC02 Malecón), Machala (EC03 + EC05 Sucre) y Olmedo (EC10 + EC12 Calle Sexta).</li>
         <li>El calendario muestra las ventas de cada ciudad por día o por mes. Si cargas datos de años anteriores, cada mes se compara con el mismo mes del año anterior.</li>
@@ -464,6 +464,9 @@ function prepararHoja(auto=true){
   const muestra=hojaFilas.slice(0,500);let codCol=-1,mejor=0;
   cabeceras.forEach((h,i)=>{let ok=0,n=0;for(const r of muestra){const v=r[i];if(v==null||v==='')continue;n++;if(RX_EC.test(String(v)))ok++}if(n&&ok/n>.3&&ok>mejor){mejor=ok;codCol=i}});
   if(codCol>=0)ix.region=codCol;
+  // foráneo puede venir en varias columnas (Foráneo Cheque, Foráneo Transferencia): se suman todas
+  ix.foraneos=cabeceras.map((h,i)=>/foraneo|transferencia|cheque/.test(norm(h))?i:-1).filter(i=>i>=0);
+  if(ix.foraneos.length&&ix.foraneo<0)ix.foraneo=ix.foraneos[0];
   const hayMonto=ix.venta>=0||ix.efectivo>=0||ix.foraneo>=0||ix.tarjeta>=0;
   if(auto&&ix.fecha>=0&&hayMonto){procesar(ix);return}
   // si no se reconoce el archivo, se pide confirmar las columnas
@@ -512,7 +515,7 @@ async function procesar(ix){
     const f=aFecha(r[ix.fecha]);
     if(!f){if(cod)codigo=cod[0].toUpperCase();sinFecha++;continue}
     const ec=cod?cod[0].toUpperCase():codigo;
-    const ef=val(r,'efectivo'),fo=val(r,'foraneo'),ta=val(r,'tarjeta'),pagos=(ef||0)+(fo||0)+(ta||0);
+    const ef=val(r,'efectivo'),fo=ix.foraneos?.length?ix.foraneos.reduce((a,i)=>a+aNum(r[i]),0):val(r,'foraneo'),ta=val(r,'tarjeta'),pagos=(ef||0)+(fo||0)+(ta||0);
     let total=ix.venta>=0?aNum(r[ix.venta]):pagos;if(!total&&pagos)total=pagos;
     filas.push([f,txt(r,'cliente'),txt(r,'vendedor'),txt(r,'producto'),txt(r,'categoria'),ec?pvf(ec):txt(r,'region'),val(r,'cantidad'),total,val(r,'costo'),ef,fo,ta]);
   }
