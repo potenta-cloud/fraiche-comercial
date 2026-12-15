@@ -149,11 +149,12 @@ footer b{color:var(--ink)}
     <form id="f-login" autocomplete="on">
       <h2 id="login-titulo">Iniciar sesión</h2>
       <p id="login-intro" class="firma" hidden>Es la primera vez que entras. Crea tu usuario y contraseña de acceso.</p>
-      <div class="campo"><label for="l-usr">Usuario</label><input id="l-usr" autocomplete="username" required></div>
+      <div class="campo"><label for="l-usr" id="l-usr-l">Usuario</label><input id="l-usr" autocomplete="username" required></div>
       <div class="campo"><label for="l-pw">Contraseña</label><input id="l-pw" type="password" autocomplete="current-password" required></div>
       <div class="campo" id="c-pw2" hidden><label for="l-pw2">Repite la contraseña</label><input id="l-pw2" type="password" autocomplete="new-password"></div>
       <p class="err" id="l-err" role="alert"></p>
       <button class="btn pri" id="l-btn" type="submit" disabled>Cargando…</button>
+      <button class="btn" id="b-olvido" type="button" hidden style="justify-content:center;border:0;background:none;color:var(--marca);text-decoration:underline">¿Olvidaste tu contraseña?</button>
     </form>
     <div class="firma">Realizado por: Marco Zurita</div>
   </div>
@@ -280,6 +281,9 @@ footer b{color:var(--ink)}
 <div class="tip" id="tip" hidden></div>
 <div class="aviso" id="aviso" hidden role="status"></div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
@@ -314,7 +318,12 @@ const sinPVF=k=>String(k).replace(/^PVF /,'');
 const pvf=v=>{const m=String(v).trim().match(/^(EC\d{2})(?![0-9])/i);return m&&PVF[m[1].toUpperCase()]||v};
 const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[_\-.]+/g,' ').trim();
 
-/* ---------- Almacenamiento: db privado del usuario, o este navegador ---------- */
+/* ---------- Nube (Firebase): con estos datos llenos, cada usuario ve su información en cualquier dispositivo ---------- */
+const FIREBASE={apiKey:'',authDomain:'',projectId:'',appId:''};
+const NUBE=!!(FIREBASE.apiKey&&window.firebase);
+let auth=null;
+
+/* ---------- Almacenamiento: nube del usuario, o este navegador ---------- */
 let db=null,uid=null,col=null;
 const LS='panelcomercial:';
 const ls={get(k){try{return JSON.parse(localStorage.getItem(LS+k))}catch(e){return null}},set(k,v){try{localStorage.setItem(LS+k,JSON.stringify(v));return true}catch(e){return false}},del(k){try{localStorage.removeItem(LS+k)}catch(e){}}};
@@ -335,7 +344,29 @@ const sal=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 let cuenta=null,modoCrear=false;
 function aviso(t,ms=3500){const a=$('aviso');a.textContent=t;a.hidden=false;clearTimeout(aviso.t);aviso.t=setTimeout(()=>a.hidden=true,ms)}
 
+const ERR_NUBE={'auth/invalid-credential':'Correo o contraseña incorrectos.','auth/wrong-password':'Correo o contraseña incorrectos.','auth/user-not-found':'Correo o contraseña incorrectos.','auth/invalid-email':'Escribe un correo válido.','auth/user-disabled':'Este usuario está desactivado.','auth/too-many-requests':'Demasiados intentos. Espera unos minutos e intenta de nuevo.','auth/network-request-failed':'Sin conexión a internet. Revisa tu conexión e intenta de nuevo.'};
+function verLogin(){
+  datos=[];meta=null;CAL.sel='';$('vista-app').hidden=true;$('vista-login').hidden=false;
+  $('l-btn').textContent='Entrar';$('l-btn').disabled=false;$('l-usr').focus();
+}
+function iniciarNube(){
+  firebase.initializeApp(FIREBASE);auth=firebase.auth();db=firebase.firestore();
+  $('login-titulo').textContent='Iniciar sesión';$('login-intro').hidden=true;$('c-pw2').hidden=true;
+  $('l-usr-l').textContent='Correo';$('l-usr').type='email';$('l-usr').autocomplete='email';$('b-olvido').hidden=false;
+  $('l-btn').textContent='Conectando…';
+  auth.onAuthStateChanged(u=>{
+    if(u){uid=u.uid;col='usuarios/'+uid+'/datos';cuenta={u:u.email};entrar()}
+    else{uid=null;verLogin()}
+  });
+}
+$('b-olvido').onclick=async()=>{
+  const u=$('l-usr').value.trim();$('l-err').textContent='';
+  if(!u){$('l-err').textContent='Escribe tu correo arriba y vuelve a tocar «¿Olvidaste tu contraseña?».';return}
+  try{await auth.sendPasswordResetEmail(u);aviso('Te enviamos un correo para cambiar la contraseña.',6000)}
+  catch(e){$('l-err').textContent=ERR_NUBE[e.code]||'No se pudo enviar el correo.'}
+};
 async function iniciar(){
+  if(NUBE){iniciarNube();return}
   try{
     const cu=window.claude?await Promise.race([claude.use('user'),new Promise(r=>setTimeout(()=>r(null),8000))]):null;
     const d=window.claude?await Promise.race([claude.use('db'),new Promise(r=>setTimeout(()=>r(null),8000))]):null;
@@ -354,8 +385,13 @@ async function iniciar(){
 $('f-login').addEventListener('submit',async e=>{
   e.preventDefault();$('l-err').textContent='';
   const u=$('l-usr').value.trim(),p=$('l-pw').value;
-  if(!u||!p){$('l-err').textContent='Escribe usuario y contraseña.';return}
+  if(!u||!p){$('l-err').textContent=NUBE?'Escribe tu correo y contraseña.':'Escribe usuario y contraseña.';return}
   $('l-btn').disabled=true;
+  if(NUBE){
+    try{$('l-btn').textContent='Entrando…';await auth.signInWithEmailAndPassword(u,p);$('l-pw').value=''}
+    catch(err){$('l-err').textContent=ERR_NUBE[err.code]||'No se pudo iniciar sesión.';$('l-btn').textContent='Entrar';$('l-btn').disabled=false}
+    return;
+  }
   try{
     if(modoCrear){
       if(p.length<6)throw new Error('La contraseña debe tener al menos 6 caracteres.');
@@ -373,7 +409,7 @@ $('f-login').addEventListener('submit',async e=>{
   finally{$('l-btn').disabled=false}
 });
 
-$('b-salir').onclick=()=>{try{sessionStorage.removeItem(LS+'sesion')}catch(e){}datos=[];$('vista-app').hidden=true;$('vista-login').hidden=false;modoCrear=false;$('login-titulo').textContent='Iniciar sesión';$('login-intro').hidden=true;$('c-pw2').hidden=true;$('l-btn').textContent='Entrar';$('l-usr').focus()};
+$('b-salir').onclick=()=>{if(NUBE){auth.signOut();return}try{sessionStorage.removeItem(LS+'sesion')}catch(e){}datos=[];$('vista-app').hidden=true;$('vista-login').hidden=false;modoCrear=false;$('login-titulo').textContent='Iniciar sesión';$('login-intro').hidden=true;$('c-pw2').hidden=true;$('l-btn').textContent='Entrar';$('l-usr').focus()};
 
 async function entrar(){
   $('vista-login').hidden=true;$('vista-app').hidden=false;
@@ -391,7 +427,7 @@ async function cargarGuardado(){
   try{
     meta=await sget('meta');
     if(!meta){mostrar();return}
-    const partes=[];for(let i=0;i<meta.n;i++){const d=await sget('c'+i);if(d)partes.push(...JSON.parse(d.r))}
+    const partes=[],ps=await Promise.all(Array.from({length:meta.n},(_,i)=>sget('c'+i)));for(const d of ps)if(d)partes.push(...JSON.parse(d.r));
     datos=partes;
   }catch(e){datos=[];meta=null;aviso('No se pudieron leer los datos guardados. Vuelve a cargar el Excel.')}
   mostrar();
