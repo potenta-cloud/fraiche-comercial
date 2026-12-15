@@ -135,10 +135,6 @@ footer b{color:var(--ink)}
 #t-cal tr.hijo td{color:var(--muted);font-size:13px;padding-block:5px}
 #t-cal tr.hijo td:first-child{padding-left:22px}
 #t-cal tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--line)}
-.modo-carga{border:1px solid var(--line);border-radius:8px;padding:10px 14px 12px;margin:0 0 16px;display:grid;gap:8px}
-.modo-carga legend{font-weight:700;font-size:14px;padding:0 4px}
-.modo-carga label{display:flex;gap:10px;align-items:flex-start;font-size:15px}
-.modo-carga input{margin-top:5px;accent-color:var(--marca)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -180,7 +176,7 @@ footer b{color:var(--ink)}
         <div class="sub" id="subtitulo">Carga un archivo Excel para empezar.</div>
       </div>
       <div class="acciones">
-        <button class="btn" id="b-plantilla" type="button">Plantilla Excel</button>
+        <button class="btn" id="b-borrar" type="button" hidden>Borrar datos</button>
         <button class="btn pri" id="b-pdf" type="button" disabled>Descargar reporte PDF</button>
       </div>
     </div>
@@ -188,7 +184,7 @@ footer b{color:var(--ink)}
     <label class="carga" id="zona">
       <div>
         <b id="zona-t">Sube tu archivo de ventas</b>
-        <p id="zona-p">Arrastra aquí un .xlsx, .xls o .csv, o haz clic para elegirlo. Puedes sumar archivos de otros meses o años.</p>
+        <p id="zona-p">Arrastra aquí tu Excel de facturas o haz clic para elegirlo. Se procesa solo. Cada archivo se suma a lo cargado (puedes subir meses o años anteriores); si un día ya existía, se actualiza.</p>
         <div class="prog" id="prog" hidden><i></i></div>
       </div>
       <span class="btn pri">Elegir archivo</span>
@@ -197,12 +193,8 @@ footer b{color:var(--ink)}
 
     <section class="panel" id="p-mapa" hidden>
       <h2>Confirma las columnas de tu archivo</h2>
+      <p class="firma" id="m-por" style="margin:-6px 0 14px"></p>
       <div class="campo" id="c-hoja" style="max-width:320px;margin-bottom:14px" hidden><label for="hoja">Hoja</label><select id="hoja"></select></div>
-      <fieldset class="modo-carga" id="c-modo" hidden>
-        <legend>¿Qué hacer con los datos que ya están cargados?</legend>
-        <label><input type="radio" name="modo-carga" value="combinar" checked><span><b>Combinar</b>: agregar este archivo a lo cargado (sirve para sumar meses o años anteriores). Si un día ya existía, se usan los datos del archivo nuevo.</span></label>
-        <label><input type="radio" name="modo-carga" value="reemplazar"><span><b>Reemplazar todo</b> con este archivo.</span></label>
-      </fieldset>
       <div class="mapa" id="mapa"></div>
       <p class="err" id="m-err"></p>
       <div class="acciones"><button class="btn pri" id="b-aplicar" type="button">Procesar datos</button><button class="btn" id="b-cancelar" type="button">Cancelar</button></div>
@@ -235,7 +227,8 @@ footer b{color:var(--ink)}
               <button class="btn" id="cal-todo" type="button"></button>
             </div>
             <div>
-              <h3 id="cal-t"></h3>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 id="cal-t"></h3>
+              <div class="seg" id="cal-vista" role="group" aria-label="Ver tabla" hidden><button type="button" id="cal-v-comp">Ventas</button><button type="button" id="cal-v-pago">Forma de pago</button></div></div>
               <p class="firma" id="cal-s" style="margin:6px 0 10px"></p>
               <div class="scroll"><table id="t-cal"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
             </div>
@@ -252,6 +245,7 @@ footer b{color:var(--ink)}
           <div class="panel" id="c-cli"><h2>Principales clientes</h2><div class="barras" id="g-cli"></div></div>
           <div class="panel" id="c-prod"><h2>Productos más vendidos</h2><div class="barras" id="g-prod"></div></div>
           <div class="panel" id="c-reg"><h2>Ventas por punto de venta</h2><div class="barras" id="g-reg"></div></div>
+          <div class="panel" id="c-pago"><h2>Ventas por forma de pago</h2><div class="barras" id="g-pago"></div></div>
           <div class="panel" id="c-cat"><h2>Ventas por categoría</h2><div class="barras" id="g-cat"></div></div>
         </div>
 
@@ -267,16 +261,15 @@ footer b{color:var(--ink)}
       </div>
     </section>
 
-    <section class="panel vacio" id="vacio"><b>Aún no hay datos cargados</b>Sube tu Excel de ventas o descarga la plantilla para ver el formato sugerido.</section>
+    <section class="panel vacio" id="vacio"><b>Aún no hay datos cargados</b>Sube tu Excel de facturas para empezar.</section>
 
     <details class="panel ayuda">
-      <summary>¿Qué columnas debe tener el Excel?</summary>
-      <p>La primera fila debe tener los títulos. Solo son obligatorias la <b>fecha</b> y el <b>monto de venta</b>; el resto suma análisis si existe. El aplicativo reconoce nombres habituales y puedes corregir la asignación antes de procesar.</p>
+      <summary>¿Cómo se lee el Excel?</summary>
       <ul>
-        <li>Fecha de factura (día) · Cliente · Vendedor · Producto · Categoría · Punto de venta (PVF)</li>
-        <li>Los códigos se traducen solos: EC01 Guayaquil, EC02 Malecón, EC03 Machala, EC05 Sucre, EC06 Quevedo, EC07 Manta, EC10 Olmedo, EC11 Santo Domingo, EC12 Calle Sexta. En el calendario se suman por ciudad: Guayaquil (EC01 + EC02 Malecón), Machala (EC03 + EC05 Sucre) y Olmedo (EC10 + EC12 Calle Sexta). Si el código viene en una columna con otro nombre, el aplicativo la reconoce igual.</li>
+        <li>Se toma la <b>fecha</b> de cada factura y el <b>Total Factura</b>, que es la suma de <b>Valor efectivo</b>, <b>Valor foráneo</b> (transferencia) y <b>Valor tarjeta</b>.</li>
+        <li>El punto de venta sale del código EC: EC01 Guayaquil, EC02 Malecón, EC03 Machala, EC05 Sucre, EC06 Quevedo, EC07 Manta, EC10 Olmedo, EC11 Santo Domingo, EC12 Calle Sexta.</li>
+        <li>Por ciudad se suman: Guayaquil (EC01 + EC02 Malecón), Machala (EC03 + EC05 Sucre) y Olmedo (EC10 + EC12 Calle Sexta).</li>
         <li>El calendario muestra las ventas de cada ciudad por día o por mes. Si cargas datos de años anteriores, cada mes se compara con el mismo mes del año anterior.</li>
-        <li>Cantidad · Venta (monto total de la línea) · Costo (para calcular el margen)</li>
       </ul>
     </details>
   </main>
@@ -304,8 +297,11 @@ const CAMPOS=[
  {k:'producto',n:'Producto',s:['producto','articulo','item','descripcion','sku','product','servicio']},
  {k:'categoria',n:'Categoría',s:['categoria','linea','familia','grupo','category','marca','tipo']},
  {k:'region',n:'Punto de venta (PVF)',s:['pvf','punto de venta','punto venta','almacen','tienda','local','sucursal','bodega','establecimiento','cod pvf','codigo pvf','ciudad','centro','region','zona']},
+ {k:'efectivo',n:'Valor efectivo',num:1,s:['valor efectivo','efectivo','cash']},
+ {k:'foraneo',n:'Valor foráneo (transferencia)',num:1,s:['valor foraneo','foraneo','valor transferencia','transferencia']},
+ {k:'tarjeta',n:'Valor tarjeta',num:1,s:['valor tarjeta','tarjeta','tarjeta credito']},
  {k:'cantidad',n:'Cantidad',num:1,s:['cantidad','unidades','qty','cant','quantity','volumen']},
- {k:'venta',n:'Venta (monto)',req:1,num:1,s:['venta','ventas','total','monto','importe','valor','subtotal','revenue','facturado','venta neta','valor total']},
+ {k:'venta',n:'Venta (monto)',req:1,num:1,s:['total factura','valor total','total','venta','ventas','monto','importe','valor','subtotal','revenue','facturado','venta neta','valor total']},
  {k:'costo',n:'Costo',num:1,s:['costo','coste','cost','costo total','costo venta']}
 ];
 /* Códigos de puntos de venta */
@@ -387,8 +383,8 @@ async function entrar(){
 }
 
 /* ---------- Datos ---------- */
-// fila: [fechaISO, cliente, vendedor, producto, categoria, region, cantidad, venta, costo]
-let datos=[],meta=null,tieneCosto=false,tieneCant=false;
+// fila: [fechaISO, cliente, vendedor, producto, categoria, region, cantidad, venta, costo, efectivo, foraneo(transferencia), tarjeta]
+let datos=[],meta=null,tieneCosto=false,tieneCant=false,tienePago=false;
 const CH=1200;
 
 async function cargarGuardado(){
@@ -441,26 +437,38 @@ function leer(f){
 }
 $('hoja').addEventListener('change',prepararHoja);
 
-function prepararHoja(){
+const RX_EC=/\bEC\d{2}(?![0-9])/i;
+function mapear(cabs){
+  const usadas=new Set(),ix={};
+  for(const c of CAMPOS){
+    let idx=-1;
+    for(const syn of c.s){idx=cabs.findIndex((h,i)=>!usadas.has(i)&&norm(h)===syn);if(idx>=0)break}
+    if(idx<0)for(const syn of c.s){idx=cabs.findIndex((h,i)=>!usadas.has(i)&&norm(h).includes(syn));if(idx>=0)break}
+    if(idx>=0)usadas.add(idx);ix[c.k]=idx;
+  }
+  return ix;
+}
+// Lee la hoja sola: busca la fila de títulos, la fecha, el total, las formas de pago y los códigos EC
+function prepararHoja(auto=true){
   const sh=libro.Sheets[$('hoja').value];
   const aoa=XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:null,blankrows:false});
-  // fila de títulos: la primera con al menos 2 textos
-  let hi=aoa.findIndex(r=>r&&r.filter(c=>typeof c==='string'&&c.trim()).length>=2);if(hi<0)hi=0;
+  // fila de títulos: entre las primeras 40, la que más columnas conocidas reconoce
+  let hi=0,mejorT=-1;
+  for(let i=0;i<Math.min(aoa.length,40);i++){const r=aoa[i];if(!r||r.filter(c=>typeof c==='string'&&c.trim()).length<2)continue;
+    const m=mapear(r.map(c=>c==null?'':String(c).trim())),pts=Object.values(m).filter(x=>x>=0).length+(m.fecha>=0?2:0)+(m.venta>=0?2:0);
+    if(pts>mejorT){mejorT=pts;hi=i}}
   cabeceras=(aoa[hi]||[]).map((c,i)=>c==null||c===''?'Columna '+(i+1):String(c).trim());
   hojaFilas=aoa.slice(hi+1).filter(r=>r&&r.some(c=>c!=null&&c!==''));
-  const usadas=new Set();
-  $('mapa').innerHTML=CAMPOS.map(c=>{
-    let idx=-1;
-    for(const syn of c.s){idx=cabeceras.findIndex((h,i)=>!usadas.has(i)&&norm(h)===syn);if(idx>=0)break}
-    if(idx<0)for(const syn of c.s){idx=cabeceras.findIndex((h,i)=>!usadas.has(i)&&norm(h).includes(syn));if(idx>=0)break}
-    if(idx>=0)usadas.add(idx);
-    return `<div class="campo"><label for="m-${c.k}">${c.n}${c.req?' *':''}</label><select id="m-${c.k}"><option value="-1">— No usar —</option>${cabeceras.map((h,i)=>`<option value="${i}"${i===idx?' selected':''}>${esc(h)}</option>`).join('')}</select></div>`;
-  }).join('');
+  const ix=mapear(cabeceras);
   // columna con códigos EC01, EC02…: es la de punto de venta / ciudad
-  const muestra=hojaFilas.slice(0,300);let codCol=-1,mejor=0;
-  cabeceras.forEach((h,i)=>{let ok=0,n=0;for(const r of muestra){const v=r[i];if(v==null||v==='')continue;n++;if(/^EC\d{2}(?![0-9])/i.test(String(v).trim()))ok++}if(n&&ok/n>.6&&ok>mejor){mejor=ok;codCol=i}});
-  if(codCol>=0)$('m-region').value=String(codCol);
-  $('c-modo').hidden=!datos.length;
+  const muestra=hojaFilas.slice(0,500);let codCol=-1,mejor=0;
+  cabeceras.forEach((h,i)=>{let ok=0,n=0;for(const r of muestra){const v=r[i];if(v==null||v==='')continue;n++;if(RX_EC.test(String(v)))ok++}if(n&&ok/n>.3&&ok>mejor){mejor=ok;codCol=i}});
+  if(codCol>=0)ix.region=codCol;
+  const hayMonto=ix.venta>=0||ix.efectivo>=0||ix.foraneo>=0||ix.tarjeta>=0;
+  if(auto&&ix.fecha>=0&&hayMonto){procesar(ix);return}
+  // si no se reconoce el archivo, se pide confirmar las columnas
+  $('mapa').innerHTML=CAMPOS.map(c=>`<div class="campo"><label for="m-${c.k}">${c.n}${c.req?' *':''}</label><select id="m-${c.k}"><option value="-1">— No usar —</option>${cabeceras.map((h,i)=>`<option value="${i}"${i===ix[c.k]?' selected':''}>${esc(h)}</option>`).join('')}</select></div>`).join('');
+  $('m-por').textContent='No pude reconocer '+(ix.fecha<0?'la columna de fecha':'la columna del total')+' en este archivo. Indica cuál es y presiona Procesar.';
   $('m-err').textContent='';
   $('p-mapa').hidden=false;$('vacio').hidden=true;
   $('p-mapa').scrollIntoView({behavior:'smooth',block:'start'});
@@ -488,30 +496,51 @@ function aFecha(v){
   return null;
 }
 
-$('b-aplicar').onclick=async()=>{
+$('b-aplicar').onclick=()=>{
   const ix={};CAMPOS.forEach(c=>ix[c.k]=+$('m-'+c.k).value);
-  if(ix.fecha<0||ix.venta<0){$('m-err').textContent='Asigna al menos las columnas de Fecha y Venta.';return}
+  if(ix.fecha<0||(ix.venta<0&&ix.efectivo<0&&ix.foraneo<0&&ix.tarjeta<0)){$('m-err').textContent='Asigna al menos la columna de Fecha y la del Total.';return}
+  procesar(ix);
+};
+async function procesar(ix){
   const txt=(r,k)=>ix[k]<0||r[ix[k]]==null||r[ix[k]]===''?'Sin dato':pvf(String(r[ix[k]]).trim());
-  const filas=[];let sinFecha=0;
+  const val=(r,k)=>ix[k]<0?null:aNum(r[ix[k]]);
+  const filas=[];let sinFecha=0,codigo=null;
   for(const r of hojaFilas){
-    const f=aFecha(r[ix.fecha]);if(!f){sinFecha++;continue}
-    filas.push([f,txt(r,'cliente'),txt(r,'vendedor'),txt(r,'producto'),txt(r,'categoria'),txt(r,'region'),ix.cantidad<0?null:aNum(r[ix.cantidad]),aNum(r[ix.venta]),ix.costo<0?null:aNum(r[ix.costo])]);
+    // código EC de la fila: en su columna, o en cualquier celda; una fila sin fecha con un código EC es el título de un grupo
+    let cod=ix.region>=0&&r[ix.region]!=null?String(r[ix.region]).match(RX_EC):null;
+    if(!cod)for(const c of r){if(typeof c==='string'){const m=c.match(RX_EC);if(m){cod=m;break}}}
+    const f=aFecha(r[ix.fecha]);
+    if(!f){if(cod)codigo=cod[0].toUpperCase();sinFecha++;continue}
+    const ec=cod?cod[0].toUpperCase():codigo;
+    const ef=val(r,'efectivo'),fo=val(r,'foraneo'),ta=val(r,'tarjeta'),pagos=(ef||0)+(fo||0)+(ta||0);
+    let total=ix.venta>=0?aNum(r[ix.venta]):pagos;if(!total&&pagos)total=pagos;
+    filas.push([f,txt(r,'cliente'),txt(r,'vendedor'),txt(r,'producto'),txt(r,'categoria'),ec?pvf(ec):txt(r,'region'),val(r,'cantidad'),total,val(r,'costo'),ef,fo,ta]);
   }
-  if(!filas.length){$('m-err').textContent='No se encontraron filas con fecha válida. Revisa la columna de Fecha.';return}
+  if(!filas.length){aviso('No se encontraron filas con fecha válida en el archivo.',6000);return}
+  // se combina con lo ya cargado; los días que vienen en este archivo reemplazan a los guardados
   let archivo=nombreArchivo,nuevas=filas.length;
-  if(datos.length&&!$('c-modo').hidden&&document.querySelector('input[name=modo-carga]:checked')?.value==='combinar'){
+  if(datos.length){
     const dias=new Set(filas.map(r=>r[0]));
     filas.push(...datos.filter(r=>!dias.has(r[0])));
     const prev=meta?.archivo?meta.archivo.split(' + '):[];if(!prev.includes(nombreArchivo))prev.push(nombreArchivo);
     archivo=prev.length>3?prev.length+' archivos combinados':prev.join(' + ');
   }
   filas.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
-  $('b-aplicar').disabled=true;$('b-aplicar').textContent='Guardando…';
   try{await guardar(filas,archivo)}catch(e){aviso('Los datos se muestran, pero no se pudieron guardar: '+(e.message||'error'),6000);meta={n:0,filas:filas.length,archivo,subido:new Date().toISOString()}}
-  $('b-aplicar').disabled=false;$('b-aplicar').textContent='Procesar datos';
   datos=filas;libro=null;hojaFilas=[];$('p-mapa').hidden=true;
   CAL.sel='';limpiarFiltros(false);mostrar();
-  aviso(nuevas.toLocaleString('es')+' filas cargadas'+(filas.length>nuevas?` · ${filas.length.toLocaleString('es')} en total`:'')+(sinFecha?` · ${sinFecha} sin fecha válida se omitieron`:''),5000);
+  const sinCod=filas.slice(-nuevas).length&&!filas.some(r=>r[5]!=='Sin dato');
+  aviso(nuevas.toLocaleString('es')+' facturas cargadas'+(filas.length>nuevas?` · ${filas.length.toLocaleString('es')} en total`:'')+(sinCod?' · no se encontraron códigos EC':''),5000);
+  $('tablero').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+/* ---------- Borrar datos (pide tocar dos veces) ---------- */
+$('b-borrar').onclick=async e=>{
+  const b=e.currentTarget;
+  if(!b.dataset.ok){b.dataset.ok=1;b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{delete b.dataset.ok;b.textContent='Borrar datos'},4000);return}
+  delete b.dataset.ok;b.textContent='Borrar datos';
+  for(let i=0;i<(meta?.n||0);i++)await sdel('c'+i);await sdel('meta');
+  datos=[];meta=null;CAL.sel='';mostrar();aviso('Datos borrados');
 };
 
 /* ---------- Filtros y cálculo ---------- */
@@ -542,9 +571,9 @@ const pct=v=>(v*100).toLocaleString('es-EC',{maximumFractionDigits:1})+'%';
 /* ---------- Pintar ---------- */
 function mostrar(){
   const hay=datos.length>0;
-  $('tablero').hidden=!hay;$('vacio').hidden=hay||!$('p-mapa').hidden;$('b-pdf').disabled=!hay;
+  $('tablero').hidden=!hay;$('b-borrar').hidden=!hay;$('vacio').hidden=hay||!$('p-mapa').hidden;$('b-pdf').disabled=!hay;
   if(!hay){$('titular').textContent='Datos comerciales';$('subtitulo').textContent='Carga un archivo Excel para empezar.';$('pie-datos').textContent='';$('zona-t').textContent='Sube tu archivo de ventas';return}
-  tieneCosto=datos.some(r=>r[8]);tieneCant=datos.some(r=>r[6]);
+  tieneCosto=datos.some(r=>r[8]);tieneCant=datos.some(r=>r[6]);tienePago=datos.some(r=>r[9]||r[10]||r[11]);
   opciones($('f-vend'),2,'Todos');opciones($('f-reg'),5,'Todas');opciones($('f-cat'),4,'Todas');
   $('f-desde').min=$('f-hasta').min=datos[0][0];$('f-desde').max=$('f-hasta').max=datos[datos.length-1][0];
   $('zona-t').textContent='Cargar otro archivo';
@@ -561,7 +590,7 @@ function dibujar(){
   else{
     $('titular').textContent=`${dineroC(R.v)} vendidos`+(meses.length>1?` en ${meses.length} meses`:'');
     const top=agrupar(fs,2)[0];
-    $('subtitulo').textContent=`Del ${fDia(d0)} al ${fDia(d1)} · ${ent(R.n)} transacciones`+(top&&top.k!=='Sin dato'?` · Lidera ${top.k} con ${pct(top.v/R.v)} de las ventas`:'');
+    $('subtitulo').textContent=`Del ${fDia(d0)} al ${fDia(d1)} · ${ent(R.n)} facturas`+(top&&top.k!=='Sin dato'?` · Lidera ${top.k} con ${pct(top.v/R.v)} de las ventas`:'');
   }
   // variación último mes vs anterior
   let varTxt='';
@@ -581,6 +610,7 @@ function dibujar(){
   barras('g-prod',agrupar(fs,3),R.v,'c-prod');
   barras('g-reg',agrupar(fs,5),R.v,'c-reg');
   barras('g-cat',agrupar(fs,4),R.v,'c-cat');
+  if(tienePago){const t=[9,10,11].map(i=>fs.reduce((a,r)=>a+(r[i]||0),0));barras('g-pago',PAGOS.map((k,i)=>({k,v:t[i]})).sort((a,b)=>b.v-a.v),R.v,'c-pago')}else $('c-pago').hidden=true;
   tablaDetalle(fs);
   calCalcular();calPintar();
 }
@@ -612,7 +642,8 @@ $('g-mes').addEventListener('pointermove',e=>{const i=e.target.dataset?.i;if(i==
 $('g-mes').addEventListener('pointerleave',()=>tip.hidden=true);
 
 /* ---------- Calendario de ventas por ciudad ---------- */
-const CAL={modo:'dia',ym:'',y:'',sel:''};
+const CAL={modo:'dia',ym:'',y:'',sel:'',vista:'comp'};
+const PAGOS=['Efectivo','Transferencia','Tarjeta'];
 const DSEM=['Lu','Ma','Mi','Ju','Vi','Sá','Do'];
 let calBase=[],calDia=new Map(),calMes=new Map();
 const multiAnio=()=>datos.length>0&&datos[0][0].slice(0,4)!==datos[datos.length-1][0].slice(0,4);
@@ -650,11 +681,13 @@ function calDetalle(){
   const g=agrupar(cur,5),gp=new Map(agrupar(prev,5).map(o=>[o.k,o.v]));
   for(const k of gp.keys())if(!g.some(o=>o.k===k))g.push({k,v:0,n:0});
   // sumar los puntos de venta de una misma ciudad (EC01+EC02 Guayaquil, EC03+EC05 Machala, EC10+EC12 Olmedo)
+  const pg=new Map();for(const r of cur){const a=pg.get(r[5])||[0,0,0];a[0]+=r[9]||0;a[1]+=r[10]||0;a[2]+=r[11]||0;pg.set(r[5],a)}
   const cs=new Map();
-  for(const o of g){const c=ciudad(o.k),x=cs.get(c)||{k:c,v:0,p:0,hijos:[]};const pv=gp.get(o.k)||0;x.v+=o.v;x.p+=pv;x.hijos.push({k:sinPVF(o.k),v:o.v,p:pv});cs.set(c,x)}
+  for(const o of g){const c=ciudad(o.k),x=cs.get(c)||{k:c,v:0,p:0,pag:[0,0,0],hijos:[]};const pv=gp.get(o.k)||0,pa=pg.get(o.k)||[0,0,0];x.v+=o.v;x.p+=pv;pa.forEach((y,i)=>x.pag[i]+=y);x.hijos.push({k:sinPVF(o.k),v:o.v,p:pv,pag:pa});cs.set(c,x)}
+  const pag=[0,0,0];for(const a of pg.values())a.forEach((y,i)=>pag[i]+=y);
   const filas=[...cs.values()].sort((a,b)=>b.v-a.v||b.p-a.p);
   for(const x of filas){if(x.hijos.length<2)x.hijos=[];else x.hijos.sort((a,b)=>b.v-a.v||b.p-a.p)}
-  return {s,ps,hayPrev:prev.length>0,cortado,filas,tot:cur.reduce((a,r)=>a+r[7],0),totP:prev.reduce((a,r)=>a+r[7],0),n:cur.length};
+  return {s,ps,hayPrev:prev.length>0,cortado,filas,pag,tot:cur.reduce((a,r)=>a+r[7],0),totP:prev.reduce((a,r)=>a+r[7],0),n:cur.length};
 }
 function celda(k,et,v,max,tt,d,corto){
   if(!v)return `<button type="button" disabled title="${esc(tt)}"><b>${et}</b></button>`;
@@ -696,7 +729,17 @@ function calTabla(){
   $('cal-t').textContent=cap(etSel(D.s));
   if(!datos.some(r=>r[5]!=='Sin dato')){t.tHead.innerHTML=t.tBodies[0].innerHTML=t.tFoot.innerHTML='';$('cal-s').textContent=`Total ${dinero(D.tot)}. Para separar por ciudad, al cargar el Excel asigna la columna del código EC al campo «Punto de venta (PVF)».`;return}
   if(!D.n&&!D.hayPrev){t.tHead.innerHTML=t.tBodies[0].innerHTML=t.tFoot.innerHTML='';$('cal-s').textContent='Sin ventas en este periodo.';return}
-  $('cal-s').innerHTML=`Total ${dinero(D.tot)} · ${ent(D.n)} transacciones`+(D.hayPrev?` · ${varHtml(varia(D.tot,D.totP))} frente a ${esc(etCorto(D.ps))}`+(D.cortado?` (${D.cortado.includes(' a ')?'de ':'hasta el '}${esc(D.cortado)}, mismo periodo)`:''):'');
+  $('cal-s').innerHTML=`Total ${dinero(D.tot)} · ${ent(D.n)} facturas`+(D.hayPrev?` · ${varHtml(varia(D.tot,D.totP))} frente a ${esc(etCorto(D.ps))}`+(D.cortado?` (${D.cortado.includes(' a ')?'de ':'hasta el '}${esc(D.cortado)}, mismo periodo)`:''):'');
+  const tp=$('cal-vista');tp.hidden=!tienePago;
+  if(tienePago){$('cal-v-comp').setAttribute('aria-pressed',CAL.vista!=='pago');$('cal-v-pago').setAttribute('aria-pressed',CAL.vista==='pago');
+    $('cal-s').innerHTML+='<br>'+PAGOS.map((n,i)=>`${n} ${dinero(D.pag[i])} (${pct(D.tot?D.pag[i]/D.tot:0)})`).join(' · ')}
+  if(tienePago&&CAL.vista==='pago'){
+    const fp=(o,h)=>`<tr${h?' class="hijo"':''}><td>${h?'↳ ':''}${esc(o.k)}</td>`+o.pag.map(y=>`<td class="num">${y?dinero(y):'—'}</td>`).join('')+`<td class="num">${dinero(o.v)}</td></tr>`;
+    t.tHead.innerHTML='<tr><th>Ciudad</th>'+PAGOS.map(n=>`<th class="num">${n}</th>`).join('')+'<th class="num">Total</th></tr>';
+    t.tBodies[0].innerHTML=D.filas.map(o=>fp(o)+o.hijos.map(x=>fp(x,1)).join('')).join('');
+    t.tFoot.innerHTML='<tr><td>Total</td>'+D.pag.map(y=>`<td class="num">${dinero(y)}</td>`).join('')+`<td class="num">${dinero(D.tot)}</td></tr>`;
+    return;
+  }
   const P=D.hayPrev;
   t.tHead.innerHTML='<tr><th>Ciudad</th><th class="num">Ventas</th><th class="num">Part.</th>'+(P?`<th class="num">${esc(etCorto(D.ps))}</th><th class="num">Var.</th>`:'')+'</tr>';
   const fila=(o,h)=>`<tr${h?' class="hijo"':''}><td>${h?'↳ ':''}${esc(o.k)}</td><td class="num">${dinero(o.v)}</td><td class="num">${pct(D.tot?o.v/D.tot:0)}</td>`+(P?`<td class="num">${o.p?dinero(o.p):'—'}</td><td class="num">${varHtml(varia(o.v,o.p))}</td>`:'')+'</tr>';
@@ -704,6 +747,7 @@ function calTabla(){
   t.tFoot.innerHTML=`<tr><td>Total</td><td class="num">${dinero(D.tot)}</td><td class="num">100%</td>`+(P?`<td class="num">${dinero(D.totP)}</td><td class="num">${varHtml(varia(D.tot,D.totP))}</td>`:'')+'</tr>';
 }
 $('cal-grid').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;CAL.sel=b.dataset.k;calPintar()});
+$('cal-v-comp').onclick=()=>{CAL.vista='comp';calTabla()};$('cal-v-pago').onclick=()=>{CAL.vista='pago';calTabla()};
 $('cal-todo').onclick=e=>{CAL.sel=e.currentTarget.dataset.k;calPintar()};
 $('cal-dia').onclick=()=>{if(CAL.modo==='dia')return;CAL.modo='dia';if(CAL.sel.length===7)CAL.ym=CAL.sel;else if(CAL.sel.length===4)CAL.ym=(CAL.sel===datos[datos.length-1][0].slice(0,4)?datos[datos.length-1][0].slice(0,7):CAL.sel+'-12');calPintar()};
 $('cal-mes').onclick=()=>{if(CAL.modo==='mes')return;CAL.modo='mes';CAL.y=CAL.ym.slice(0,4);if(CAL.sel.length===10)CAL.sel=CAL.sel.slice(0,7);calPintar()};
@@ -731,19 +775,6 @@ async function descargas(){
   if(c)return c;
   return {save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return {status:'saved'}}};
 }
-
-/* ---------- Plantilla ---------- */
-$('b-plantilla').onclick=async()=>{
-  if(!window.XLSX){aviso('El generador de Excel aún no ha cargado.');return}
-  const dl=await descargas();
-  const ej=[['Fecha','Cliente','Vendedor','Producto','Categoría','PVF','Cantidad','Venta','Costo'],
-    [new Date(2026,10,3),'Cliente ejemplo S.A.','Ana Pérez','Producto A','Línea 1','EC01',10,1250.5,820],
-    [new Date(2026,10,4),'Comercial ejemplo','Luis Mora','Producto B','Línea 2','EC07',4,480,300]];
-  const ws=XLSX.utils.aoa_to_sheet(ej,{cellDates:true});ws['!cols']=[{wch:12},{wch:26},{wch:16},{wch:18},{wch:12},{wch:8},{wch:10},{wch:12},{wch:12}];
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Ventas');
-  const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
-  try{await dl.save({filename:'plantilla-ventas.xlsx',data:new Uint8Array(buf)});aviso('Plantilla descargada')}catch(e){if(e?.code!=='declined')aviso('No se pudo descargar la plantilla.')}
-};
 
 /* ---------- Reporte PDF ---------- */
 let logoData=null;
@@ -828,6 +859,14 @@ async function armarPDF(){
     const foot=['Total',dinero(D.tot),'100%'].concat(P?[dinero(D.totP),varTxt(varia(D.tot,D.totP))]:[]);
     const cs={};for(let c=1;c<head.length;c++)cs[c]=num;
     tabla('Ventas por ciudad · '+cap(etSel(D.s)),head,body,foot,{cs});
+    if(tienePago){
+      const fp=(o,h)=>[(h?'     - ':'')+o.k].concat(o.pag.map(y=>y?dinero(y):'—'),[dinero(o.v)]);
+      const b2=[];for(const o of D.filas){b2.push(fp(o));for(const x of o.hijos)b2.push(fp(x,1))}
+      tabla('Forma de pago por ciudad · '+cap(etSel(D.s)),['Ciudad'].concat(PAGOS,['Total']),b2,['Total'].concat(D.pag.map(dinero),[dinero(D.tot)]),{cs:{1:num,2:num,3:num,4:num}});
+    }
+  }
+  if(tienePago){const t=[9,10,11].map(i=>fs.reduce((a,r)=>a+(r[i]||0),0));
+    tabla('Ventas por forma de pago · periodo completo',['Forma de pago','Ventas','Part.'],PAGOS.map((n,i)=>[n,dinero(t[i]),pct(R.v?t[i]/R.v:0)]),['Total',dinero(t[0]+t[1]+t[2]),pct(R.v?(t[0]+t[1]+t[2])/R.v:0)],{cs:{1:num,2:num}});
   }
   rank('Ventas por vendedor',2,'Vendedor');
   rank('Principales clientes',1,'Cliente');
