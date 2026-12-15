@@ -131,6 +131,9 @@ footer b{color:var(--ink)}
 .cal button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
 #cal-todo[aria-pressed=true]{background:var(--marca);border-color:var(--marca);color:#fff}
 @media(max-width:600px){#t-cal th,#t-cal td{padding:7px 5px}.cal button{padding:3px}}
+#t-cal tbody tr:not(.hijo) td{font-weight:700}
+#t-cal tr.hijo td{color:var(--muted);font-size:13px;padding-block:5px}
+#t-cal tr.hijo td:first-child{padding-left:22px}
 #t-cal tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--line)}
 .modo-carga{border:1px solid var(--line);border-radius:8px;padding:10px 14px 12px;margin:0 0 16px;display:grid;gap:8px}
 .modo-carga legend{font-weight:700;font-size:14px;padding:0 4px}
@@ -271,7 +274,7 @@ footer b{color:var(--ink)}
       <p>La primera fila debe tener los títulos. Solo son obligatorias la <b>fecha</b> y el <b>monto de venta</b>; el resto suma análisis si existe. El aplicativo reconoce nombres habituales y puedes corregir la asignación antes de procesar.</p>
       <ul>
         <li>Fecha de factura (día) · Cliente · Vendedor · Producto · Categoría · Punto de venta (PVF)</li>
-        <li>Los códigos se traducen solos: EC01 Guayaquil, EC02 Malecón, EC03 Machala, EC05 Sucre, EC06 Quevedo, EC07 Manta, EC10 Olmedo, EC11 Santo Domingo, EC12 Calle Sexta. Si el código viene en una columna con otro nombre, el aplicativo la reconoce igual.</li>
+        <li>Los códigos se traducen solos: EC01 Guayaquil, EC02 Malecón, EC03 Machala, EC05 Sucre, EC06 Quevedo, EC07 Manta, EC10 Olmedo, EC11 Santo Domingo, EC12 Calle Sexta. En el calendario se suman por ciudad: Guayaquil (EC01 + EC02 Malecón), Machala (EC03 + EC05 Sucre) y Olmedo (EC10 + EC12 Calle Sexta). Si el código viene en una columna con otro nombre, el aplicativo la reconoce igual.</li>
         <li>El calendario muestra las ventas de cada ciudad por día o por mes. Si cargas datos de años anteriores, cada mes se compara con el mismo mes del año anterior.</li>
         <li>Cantidad · Venta (monto total de la línea) · Costo (para calcular el margen)</li>
       </ul>
@@ -307,6 +310,11 @@ const CAMPOS=[
 ];
 /* Códigos de puntos de venta */
 const PVF={EC01:'PVF Guayaquil',EC02:'PVF Malecón',EC03:'PVF Machala',EC05:'PVF Sucre',EC06:'PVF Quevedo',EC07:'PVF Manta',EC10:'PVF Olmedo',EC11:'PVF Santo Domingo',EC12:'PVF Calle Sexta'};
+/* Ciudad a la que pertenece cada punto de venta */
+const CIUDAD={EC01:'Guayaquil',EC02:'Guayaquil',EC03:'Machala',EC05:'Machala',EC06:'Quevedo',EC07:'Manta',EC10:'Olmedo',EC11:'Santo Domingo',EC12:'Olmedo'};
+const CIUDAD_PVF=Object.fromEntries(Object.entries(PVF).map(([c,n])=>[n,CIUDAD[c]]));
+const ciudad=k=>CIUDAD_PVF[k]||String(k).replace(/^PVF /,'');
+const sinPVF=k=>String(k).replace(/^PVF /,'');
 const pvf=v=>{const m=String(v).trim().match(/^(EC\d{2})(?![0-9])/i);return m&&PVF[m[1].toUpperCase()]||v};
 const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[_\-.]+/g,' ').trim();
 
@@ -641,8 +649,12 @@ function calDetalle(){
   const cortado=prev.length<prevTodo.length&&prev.length?(ini?MES[+ini.slice(1)-1]+' a ':'')+(fin.endsWith('~')?MES[+fin.slice(1,3)-1]:fDia(ps.slice(0,4)+fin)):null;
   const g=agrupar(cur,5),gp=new Map(agrupar(prev,5).map(o=>[o.k,o.v]));
   for(const k of gp.keys())if(!g.some(o=>o.k===k))g.push({k,v:0,n:0});
-  return {s,ps,hayPrev:prev.length>0,cortado,
-    filas:g.map(o=>({k:o.k,v:o.v,p:gp.get(o.k)||0})),tot:cur.reduce((a,r)=>a+r[7],0),totP:prev.reduce((a,r)=>a+r[7],0),n:cur.length};
+  // sumar los puntos de venta de una misma ciudad (EC01+EC02 Guayaquil, EC03+EC05 Machala, EC10+EC12 Olmedo)
+  const cs=new Map();
+  for(const o of g){const c=ciudad(o.k),x=cs.get(c)||{k:c,v:0,p:0,hijos:[]};const pv=gp.get(o.k)||0;x.v+=o.v;x.p+=pv;x.hijos.push({k:sinPVF(o.k),v:o.v,p:pv});cs.set(c,x)}
+  const filas=[...cs.values()].sort((a,b)=>b.v-a.v||b.p-a.p);
+  for(const x of filas){if(x.hijos.length<2)x.hijos=[];else x.hijos.sort((a,b)=>b.v-a.v||b.p-a.p)}
+  return {s,ps,hayPrev:prev.length>0,cortado,filas,tot:cur.reduce((a,r)=>a+r[7],0),totP:prev.reduce((a,r)=>a+r[7],0),n:cur.length};
 }
 function celda(k,et,v,max,tt,d,corto){
   if(!v)return `<button type="button" disabled title="${esc(tt)}"><b>${et}</b></button>`;
@@ -687,7 +699,8 @@ function calTabla(){
   $('cal-s').innerHTML=`Total ${dinero(D.tot)} · ${ent(D.n)} transacciones`+(D.hayPrev?` · ${varHtml(varia(D.tot,D.totP))} frente a ${esc(etCorto(D.ps))}`+(D.cortado?` (${D.cortado.includes(' a ')?'de ':'hasta el '}${esc(D.cortado)}, mismo periodo)`:''):'');
   const P=D.hayPrev;
   t.tHead.innerHTML='<tr><th>Ciudad</th><th class="num">Ventas</th><th class="num">Part.</th>'+(P?`<th class="num">${esc(etCorto(D.ps))}</th><th class="num">Var.</th>`:'')+'</tr>';
-  t.tBodies[0].innerHTML=D.filas.map(o=>`<tr><td>${esc(String(o.k).replace(/^PVF /,''))}</td><td class="num">${dinero(o.v)}</td><td class="num">${pct(D.tot?o.v/D.tot:0)}</td>`+(P?`<td class="num">${o.p?dinero(o.p):'—'}</td><td class="num">${varHtml(varia(o.v,o.p))}</td>`:'')+'</tr>').join('');
+  const fila=(o,h)=>`<tr${h?' class="hijo"':''}><td>${h?'↳ ':''}${esc(o.k)}</td><td class="num">${dinero(o.v)}</td><td class="num">${pct(D.tot?o.v/D.tot:0)}</td>`+(P?`<td class="num">${o.p?dinero(o.p):'—'}</td><td class="num">${varHtml(varia(o.v,o.p))}</td>`:'')+'</tr>';
+  t.tBodies[0].innerHTML=D.filas.map(o=>fila(o)+o.hijos.map(x=>fila(x,1)).join('')).join('');
   t.tFoot.innerHTML=`<tr><td>Total</td><td class="num">${dinero(D.tot)}</td><td class="num">100%</td>`+(P?`<td class="num">${dinero(D.totP)}</td><td class="num">${varHtml(varia(D.tot,D.totP))}</td>`:'')+'</tr>';
 }
 $('cal-grid').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;CAL.sel=b.dataset.k;calPintar()});
@@ -810,7 +823,8 @@ async function armarPDF(){
   if(D&&(D.n||D.hayPrev)&&datos.some(r=>r[5]!=='Sin dato')){
     const P=D.hayPrev,et=etCorto(D.ps)+(D.cortado?' ('+(D.cortado.includes(' a ')?'':'al ')+D.cortado+')':'');
     const head=['Ciudad','Ventas','Part.'].concat(P?[et,'Var.']:[]);
-    const body=D.filas.map(o=>[o.k,dinero(o.v),pct(D.tot?o.v/D.tot:0)].concat(P?[o.p?dinero(o.p):'—',varTxt(varia(o.v,o.p))]:[]));
+    const fl=(o,h)=>[(h?'     - ':'')+o.k,dinero(o.v),pct(D.tot?o.v/D.tot:0)].concat(P?[o.p?dinero(o.p):'—',varTxt(varia(o.v,o.p))]:[]);
+    const body=[];for(const o of D.filas){body.push(fl(o));for(const x of o.hijos)body.push(fl(x,1))}
     const foot=['Total',dinero(D.tot),'100%'].concat(P?[dinero(D.totP),varTxt(varia(D.tot,D.totP))]:[]);
     const cs={};for(let c=1;c<head.length;c++)cs[c]=num;
     tabla('Ventas por ciudad · '+cap(etSel(D.s)),head,body,foot,{cs});
